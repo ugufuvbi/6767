@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>答案在下一层 · 往下挖的冷知识游戏</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    background:#17100b;color:#fff8ec;overflow-x:hidden;
+    display:flex;justify-content:center;
+  }
+  #app{width:100%;max-width:480px;min-height:100dvh;position:relative;display:flex;flex-direction:column;overflow:hidden;background:#241610}
+  /* ---------- 地层背景 ---------- */
+  #strata{position:absolute;inset:0;transition:filter .8s ease;pointer-events:none}
+  #strata .band{position:absolute;left:0;right:0}
+  #strata .speck{position:absolute;border-radius:50%;opacity:.5}
+  #vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,transparent 45%,rgba(0,0,0,.55) 100%)}
+  /* ---------- 顶栏 ---------- */
+  header{position:relative;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:14px 16px 6px}
+  .logo{font-weight:900;letter-spacing:.06em;font-size:15px;color:#ffd98a;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+  .logo small{display:block;font-size:10px;letter-spacing:.34em;color:#e8c9a0;font-weight:600;margin-top:2px}
+  #hud{display:flex;gap:8px;align-items:center}
+  .pill{background:rgba(20,12,6,.72);border:1px solid rgba(255,217,138,.35);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:700;backdrop-filter:blur(3px)}
+  .pill b{color:#ffd98a}
+  #lives{letter-spacing:2px;font-size:14px}
+  #lives .lost{opacity:.22;filter:grayscale(1)}
+  /* ---------- 深度尺 ---------- */
+  #depthbar{position:relative;z-index:5;margin:8px 16px 0;height:10px;border-radius:99px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.14);overflow:hidden}
+  #depthfill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#f4b942,#e2703a,#b23a48);transition:width .6s cubic-bezier(.2,.9,.25,1)}
+  #depthlabel{position:relative;z-index:5;display:flex;justify-content:space-between;margin:5px 18px 0;font-size:11px;color:#e8c9a0;letter-spacing:.12em}
+  /* ---------- 舞台：矿工 ---------- */
+  #stage{position:relative;z-index:4;height:150px;margin-top:2px}
+  #miner{position:absolute;left:50%;bottom:8px;width:118px;transform:translateX(-50%);transition:transform .35s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}
+  #miner.dig{transform:translateX(-50%) translateY(7px) rotate(-2deg)}
+  #miner.hurt{animation:shake .45s ease}
+  @keyframes shake{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 7px)) rotate(-3deg)}55%{transform:translateX(calc(-50% + 7px)) rotate(3deg)}80%{transform:translateX(calc(-50% - 4px))}}
+  #lampGlow{position:absolute;left:50%;bottom:64px;width:300px;height:300px;transform:translate(-50%,50%);border-radius:50%;background:radial-gradient(circle,rgba(255,205,110,.34),rgba(255,180,80,.10) 45%,transparent 68%);pointer-events:none}
+  .particle{position:absolute;width:9px;height:9px;border-radius:2px;pointer-events:none;z-index:6}
+  /* ---------- 题目卡 ---------- */
+  main{position:relative;z-index:5;flex:1;display:flex;flex-direction:column;padding:2px 16px 18px}
+  #qcard{background:linear-gradient(165deg,rgba(58,38,22,.94),rgba(38,24,14,.96));border:1px solid rgba(255,217,138,.4);border-radius:18px;padding:16px 18px 14px;box-shadow:0 14px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)}
+  #qmeta{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.22em;color:#f0c98a;font-weight:700}
+  #qtext{margin-top:9px;font-size:21px;line-height:1.5;font-weight:800;min-height:63px}
+  /* ---------- 挖掘选项 ---------- */
+  #options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  .dig{
+    position:relative;border:none;cursor:pointer;text-align:left;color:#fff3df;
+    border-radius:16px;padding:16px 14px 14px;min-height:92px;
+    font-family:inherit;font-size:16px;font-weight:800;line-height:1.4;
+    background:
+      radial-gradient(circle at 18% 22%,rgba(255,255,255,.16) 0 3px,transparent 4px),
+      radial-gradient(circle at 82% 70%,rgba(0,0,0,.25) 0 5px,transparent 6px),
+      radial-gradient(circle at 64% 18%,rgba(0,0,0,.18) 0 4px,transparent 5px),
+      linear-gradient(160deg,var(--c1),var(--c2));
+    box-shadow:0 7px 0 rgba(0,0,0,.45),0 14px 22px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.22);
+    transition:transform .06s ease,box-shadow .06s ease,filter .2s ease;
+    touch-action:manipulation;user-select:none;
+  }
+  .dig:active,.dig.pressed{transform:translateY(6px) scale(.985);box-shadow:0 1px 0 rgba(0,0,0,.45),0 5px 10px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.22)}
+  .dig .dir{display:block;font-size:11px;letter-spacing:.3em;color:rgba(255,243,223,.75);font-weight:700;margin-bottom:6px}
+  .dig .pick{position:absolute;right:10px;bottom:8px;font-size:18px;opacity:.85}
+  .dig.right{filter:brightness(1.25) saturate(1.2);outline:3px solid #ffd98a;outline-offset:-3px}
+  .dig.wrong{filter:grayscale(.7) brightness(.65);animation:crack .45s ease}
+  .dig.dim{opacity:.45}
+  @keyframes crack{0%{transform:translateY(6px)}30%{transform:translate(-3px,4px) rotate(-1.2deg)}60%{transform:translate(3px,5px) rotate(1.2deg)}100%{transform:translateY(6px)}}
+  /* ---------- 反馈条 ---------- */
+  #feedback{margin-top:14px;min-height:76px;border-radius:16px;padding:13px 16px;font-size:15px;line-height:1.65;background:rgba(16,10,5,.78);border:1px dashed rgba(255,217,138,.45);display:none}
+  #feedback.show{display:block;animation:pop .28s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes pop{from{transform:translateY(10px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+  #feedback .verdict{font-weight:900;font-size:17px}
+  #feedback .verdict.ok{color:#9fe870}
+  #feedback .verdict.no{color:#ff9d7a}
+  #feedback .cardtag{display:inline-block;margin-left:8px;font-size:11px;font-weight:800;letter-spacing:.14em;color:#241610;background:#ffd98a;border-radius:99px;padding:2px 9px;vertical-align:2px}
+  #nextBtn{margin-top:12px;width:100%;border:none;cursor:pointer;font-family:inherit;font-size:17px;font-weight:900;letter-spacing:.14em;color:#2a1808;padding:15px;border-radius:16px;background:linear-gradient(180deg,#ffe1a0,#f4b942);box-shadow:0 6px 0 #9a6414,0 14px 24px rgba(0,0,0,.4);transition:transform .06s,box-shadow .06s;display:none;touch-action:manipulation}
+  #nextBtn:active{transform:translateY(5px);box-shadow:0 1px 0 #9a6414}
+  #nextBtn.show{display:block}
+  /* ---------- 开始 / 结算 ---------- */
+  .screen{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:44px 26px 30px;text-align:center;overflow-y:auto}
+  .screen.hidden{display:none}
+  #startScreen{background:linear-gradient(180deg,#2e4a3e 0%,#3c5a3a 16%,#6b4a26 34%,#54341c 52%,#3a2414 72%,#241610 100%)}
+  .title{font-size:52px;font-weight:900;line-height:1.18;letter-spacing:.04em;
+    background:linear-gradient(180deg,#fff6da 15%,#ffd98a 48%,#e2703a 85%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(60,32,8,.9)) drop-shadow(0 10px 18px rgba(0,0,0,.45));}
+  .subtitle{margin-top:12px;font-size:15px;line-height:1.8;color:#ffe9c4;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+  .rules{margin-top:20px;width:100%;max-width:360px;text-align:left;background:rgba(18,11,5,.66);border:1px solid rgba(255,217,138,.35);border-radius:18px;padding:16px 18px;font-size:14.5px;line-height:2;color:#fff3df;backdrop-filter:blur(3px)}
+  .rules b{color:#ffd98a}
+  .bigBtn{margin-top:24px;border:none;cursor:pointer;font-family:inherit;font-size:20px;font-weight:900;letter-spacing:.2em;color:#2a1808;padding:17px 52px;border-radius:99px;background:linear-gradient(180deg,#ffe1a0,#f4b942);box-shadow:0 7px 0 #9a6414,0 18px 30px rgba(0,0,0,.45);transition:transform .06s,box-shadow .06s;touch-action:manipulation}
+  .bigBtn:active{transform:translateY(6px);box-shadow:0 1px 0 #9a6414}
+  .ghostBtn{margin-top:14px;border:1px solid rgba(255,217,138,.6);cursor:pointer;font-family:inherit;font-size:15px;font-weight:800;letter-spacing:.14em;color:#ffd98a;padding:12px 34px;border-radius:99px;background:rgba(18,11,5,.55);touch-action:manipulation}
+  .ghostBtn:active{transform:translateY(2px)}
+  #endScreen{background:linear-gradient(180deg,#241610,#180d07 60%,#0f0805)}
+  #endTitle{font-size:40px}
+  #endStats{display:flex;gap:10px;margin-top:20px;width:100%;max-width:380px}
+  .stat{flex:1;background:rgba(255,217,138,.09);border:1px solid rgba(255,217,138,.32);border-radius:16px;padding:13px 6px}
+  .stat .num{font-size:27px;font-weight:900;color:#ffd98a}
+  .stat .lab{font-size:11px;letter-spacing:.24em;color:#e8c9a0;margin-top:3px}
+  #cardsTitle{margin-top:22px;font-size:13px;letter-spacing:.3em;color:#f0c98a;font-weight:800}
+  #cardsList{margin-top:12px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:9px;text-align:left}
+  .ecard{background:linear-gradient(150deg,rgba(255,217,138,.14),rgba(255,217,138,.05));border:1px solid rgba(255,217,138,.35);border-radius:14px;padding:11px 14px;font-size:13.5px;line-height:1.65}
+  .ecard b{color:#ffd98a}
+  .empty{color:#cbb28a;font-size:14px;padding:8px}
+  #toast{position:absolute;left:50%;bottom:34px;transform:translate(-50%,20px);z-index:40;background:#ffd98a;color:#2a1808;font-weight:800;font-size:14px;padding:10px 20px;border-radius:99px;opacity:0;pointer-events:none;transition:.3s;box-shadow:0 10px 24px rgba(0,0,0,.45);white-space:nowrap}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  @media (max-height:700px){#stage{height:112px}#miner{width:94px}#qtext{font-size:19px;min-height:56px}.dig{min-height:80px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="strata"></div>
+  <div id="vignette"></div>
+
+  <header>
+    <div class="logo">答案在下一层<small>DIG FOR ANSWERS</small></div>
+    <div id="hud">
+      <span class="pill" id="lives">⛏️⛏️⛏️</span>
+      <span class="pill">第 <b id="layerNum">1</b> 层</span>
+      <span class="pill">🃏 <b id="cardNum">0</b></span>
+    </div>
+  </header>
+  <div id="depthbar"><div id="depthfill"></div></div>
+  <div id="depthlabel"><span>地表</span><span id="depthText">深度 0 米</span><span>地心</span></div>
+
+  <div id="stage">
+    <div id="lampGlow"></div>
+    <svg id="miner" viewBox="0 0 140 140" aria-hidden="true">
+      <!-- 矿工小人 -->
+      <ellipse cx="70" cy="132" rx="42" ry="7" fill="rgba(0,0,0,.4)"/>
+      <rect x="52" y="96" width="13" height="30" rx="6" fill="#3a4a63"/>
+      <rect x="76" y="96" width="13" height="30" rx="6" fill="#2f3d54"/>
+      <rect x="46" y="120" width="22" height="10" rx="5" fill="#5a3a1e"/>
+      <rect x="73" y="120" width="22" height="10" rx="5" fill="#4c3018"/>
+      <path d="M46 62 Q70 52 94 62 L98 100 Q70 108 42 100 Z" fill="#e2703a"/>
+      <path d="M46 62 Q70 52 94 62 L95 76 Q70 68 45 76 Z" fill="#f4b942"/>
+      <rect x="60" y="80" width="20" height="16" rx="4" fill="#8a5a2b"/>
+      <circle cx="70" cy="88" r="4" fill="#ffd98a"/>
+      <path d="M48 66 Q30 78 26 96" stroke="#e2703a" stroke-width="13" stroke-linecap="round" fill="none"/>
+      <path d="M92 66 Q112 56 120 40" stroke="#e2703a" stroke-width="13" stroke-linecap="round" fill="none"/>
+      <circle cx="25" cy="98" r="8" fill="#f2c49b"/>
+      <circle cx="121" cy="38" r="8" fill="#f2c49b"/>
+      <!-- 镐 -->
+      <g>
+        <path d="M104 52 L128 16" stroke="#8a5a2b" stroke-width="7" stroke-linecap="round"/>
+        <path d="M104 8 Q128 -4 138 22 Q126 12 114 20 Q106 16 104 8Z" fill="#cfd6dd"/>
+      </g>
+      <circle cx="70" cy="42" r="24" fill="#f2c49b"/>
+      <circle cx="61" cy="44" r="3.2" fill="#2a1808"/>
+      <circle cx="79" cy="44" r="3.2" fill="#2a1808"/>
+      <path d="M62 54 Q70 59 78 54" stroke="#2a1808" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <circle cx="52" cy="52" r="4.5" fill="#f0a184" opacity=".8"/>
+      <circle cx="88" cy="52" r="4.5" fill="#f0a184" opacity=".8"/>
+      <!-- 安全帽 + 头灯 -->
+      <path d="M43 40 Q45 14 70 13 Q95 14 97 40 Z" fill="#f4b942"/>
+      <rect x="38" y="38" width="64" height="8" rx="4" fill="#e09a26"/>
+      <circle cx="70" cy="24" r="8" fill="#fff3c4" stroke="#9a6414" stroke-width="3"/>
+      <circle cx="70" cy="24" r="3.4" fill="#ffe98a"/>
+    </svg>
+  </div>
+
+  <main>
+    <section id="qcard">
+      <div id="qmeta"><span id="qcat">冷知识</span><span id="qprog">1 / 15</span></div>
+      <div id="qtext">准备好了吗？</div>
+    </section>
+    <div id="options"></div>
+    <div id="feedback"></div>
+    <button id="nextBtn">继续往下挖 ↓</button>
+  </main>
+
+  <!-- 开始画面 -->
+  <div class="screen" id="startScreen">
+    <div class="title">答案<br>在下一层</div>
+    <p class="subtitle">每一层土里，都埋着一道冷知识。<br>选对方向挖下去，答案和解释卡一起出土。</p>
+    <div class="rules">
+      ⛏️ 每层 <b>4 个挖掘方向</b>，只有一个埋着正确答案<br>
+      🃏 挖对解锁<b>解释卡</b>，集齐你的地下图鉴<br>
+      💥 挖错会<b>塌方</b>，你只有 <b>3 把镐</b><br>
+      🌋 一共 <b>15 层</b>，越往下，题目越怪
+    </div>
+    <button class="bigBtn" id="startBtn">开始挖掘</button>
+    <p class="subtitle" style="font-size:12px;opacity:.85">桌面可用数字键 1–4 选择方向</p>
+  </div>
+
+  <!-- 结算画面 -->
+  <div class="screen hidden" id="endScreen">
+    <div class="title" id="endTitle">地心学者</div>
+    <p class="subtitle" id="endSub">你挖穿了所有地层。</p>
+    <div id="endStats">
+      <div class="stat"><div class="num" id="stLayer">0</div><div class="lab">到达层数</div></div>
+      <div class="stat"><div class="num" id="stRight">0</div><div class="lab">挖对</div></div>
+      <div class="stat"><div class="num" id="stCard">0</div><div class="lab">解释卡</div></div>
+    </div>
+    <div id="cardsTitle">— 本局出土的解释卡 —</div>
+    <div id="cardsList"></div>
+    <button class="bigBtn" id="againBtn">再挖一局</button>
+    <button class="ghostBtn" id="copyBtn">复制成绩</button>
+  </div>
+
+  <div id="toast">成绩已复制</div>
+</div>
+
+<script>
+"use strict";
+/* ================= 题库（36 道） ================= */
+const BANK=[
+ {c:"动物",q:"章鱼一共有几颗心脏？",o:["1 颗","2 颗","3 颗","5 颗"],a:2,e:"章鱼有 3 颗心脏：两颗给鳃供血，一颗给全身供血。"},
+ {c:"动物",q:"哪种动物的粪便是立方体形状的？",o:["袋熊","考拉","河狸","水獭"],a:0,e:"袋熊的肠道能把粪便压成立方体，堆起来不容易滚走，方便标记领地。"},
+ {c:"动物",q:"长颈鹿的脖子那么长，颈椎有几块？",o:["7 块","14 块","21 块","30 块"],a:0,e:"长颈鹿和人一样只有 7 块颈椎，只是每一块都特别长。"},
+ {c:"动物",q:"哪种动物是哺乳动物，却会下蛋？",o:["鸭嘴兽","海豚","蝙蝠","袋鼠"],a:0,e:"鸭嘴兽是单孔目哺乳动物，下蛋孵化，幼崽靠母乳长大。"},
+ {c:"动物",q:"海马宝宝是由谁来“怀孕”孵化的？",o:["雌海马","雄海马","轮流来","不用孵化"],a:1,e:"雄海马腹部有育儿袋，雌海马把卵放进去，由雄海马孵化。"},
+ {c:"动物",q:"火烈鸟刚出生时是什么颜色？",o:["粉红色","灰白色","黑色","金黄色"],a:1,e:"小火烈鸟是灰白色的，粉红色来自食物里虾和藻类的类胡萝卜素。"},
+ {c:"动物",q:"考拉的指纹和谁的非常相似？",o:["猴子","人类","熊猫","袋鼠"],a:1,e:"考拉的指纹和人类极其相似，甚至可能干扰指纹鉴定。"},
+ {c:"动物",q:"鲨鱼和树木，谁出现在地球上更早？",o:["树木更早","鲨鱼更早","同时出现","说不清"],a:1,e:"鲨鱼约 4.5 亿年前就出现了，比最早的树木还要早。"},
+ {c:"动物",q:"美西螈（六角恐龙）最厉害的本事是？",o:["冬眠三年","再生器官","发电","变色隐身"],a:1,e:"美西螈能再生四肢、尾巴，甚至部分心脏和大脑组织。"},
+ {c:"动物",q:"驯鹿的眼睛颜色会随季节变化，冬天会变成？",o:["红色","蓝色","绿色","紫色"],a:1,e:"驯鹿眼睛夏天是金色，冬天变成蓝色，帮助它在极夜里看清东西。"},
+ {c:"人体",q:"成年人全身大约有多少块骨头？",o:["106 块","206 块","306 块","406 块"],a:1,e:"成年人通常有 206 块骨头，婴儿出生时则有约 300 块，后来逐渐融合。"},
+ {c:"人体",q:"人的味蕾大约多久更新一次？",o:["每天","10–14 天","半年","从不更新"],a:1,e:"味蕾细胞寿命很短，大约每 10–14 天就更新一轮。"},
+ {c:"人体",q:"人脑大约百分之多少是水？",o:["约 30%","约 50%","约 73%","约 95%"],a:2,e:"人脑约 73% 是水，所以缺水时人会明显变迟钝、头痛。"},
+ {c:"人体",q:"以下哪个部位没有汗腺、不会出汗？",o:["手掌","嘴唇","脚底","额头"],a:1,e:"嘴唇没有汗腺也没有毛囊，所以特别容易干裂。"},
+ {c:"食物",q:"从植物学上说，香蕉属于什么？",o:["浆果","坚果","瓜类","豆类"],a:0,e:"植物学上香蕉是浆果，而草莓反而不在浆果之列。"},
+ {c:"食物",q:"最早的胡萝卜主要是什么颜色？",o:["橙色","紫色","白色","红色"],a:1,e:"胡萝卜原产地中亚一带，早期多是紫色或黄色，橙色是后来培育的。"},
+ {c:"食物",q:"花生在植物学上属于哪一类？",o:["坚果","豆类","水果","谷物"],a:1,e:"花生是豆科植物，和大豆、豌豆是亲戚，不是真正的坚果。"},
+ {c:"食物",q:"保存得当的蜂蜜，保质期大约是多久？",o:["1 年","10 年","几乎不会变质","3 个月"],a:2,e:"蜂蜜含水量极低又偏酸，考古学家在古墓里发现的蜂蜜至今仍可食用。"},
+ {c:"食物",q:"番茄酱在 19 世纪 30 年代曾被当作什么出售？",o:["染料","药品","香水","杀虫剂"],a:1,e:"当时有人宣称番茄能治病，番茄酱一度被做成“番茄药丸”出售。"},
+ {c:"地理",q:"地球上面积最大的“沙漠”是哪个？",o:["撒哈拉沙漠","南极洲","阿拉伯沙漠","戈壁"],a:1,e:"沙漠按降水量定义，南极洲降水极少，是地球上最大的沙漠。"},
+ {c:"地理",q:"澳大利亚的东西宽度和月球直径相比？",o:["比月球窄","差不多","比月球宽","只有月球一半"],a:2,e:"澳大利亚东西约 4000 公里，比月球直径约 3474 公里还要宽。"},
+ {c:"地理",q:"世界上跨时区最多的国家是？",o:["美国","俄罗斯","中国","加拿大"],a:1,e:"俄罗斯横跨 11 个时区，是跨时区最多的国家。"},
+ {c:"地理",q:"苏格兰的“国兽”是哪种动物？",o:["狮子","独角兽","红鹿","海豹"],a:1,e:"苏格兰的国兽是神话生物独角兽，象征纯洁与力量。"},
+ {c:"地理",q:"陆地表面海拔最低的地方在哪里？",o:["死海沿岸","里海沿岸","吐鲁番盆地","死亡谷"],a:0,e:"死海沿岸低于海平面约 430 米，是陆地表面的最低点。"},
+ {c:"科学",q:"金星上的一天（自转一圈）和一年相比？",o:["一天更短","一天更长","一样长","金星不自转"],a:1,e:"金星自转约 243 个地球日，公转只要约 225 天，一天比一年还长。"},
+ {c:"科学",q:"土星的平均密度和水相比？",o:["比水大","和水一样","比水小","是水的十倍"],a:2,e:"土星平均密度比水小，理论上能漂浮在足够大的水池里。"},
+ {c:"科学",q:"闪电的温度大约是太阳表面温度的几倍？",o:["差不多","约 2 倍","约 5 倍","只有一半"],a:2,e:"闪电通道可达约 3 万开尔文，约为太阳表面温度的 5 倍。"},
+ {c:"科学",q:"声音在水里和在空气里，哪里传播得更快？",o:["空气里","水里","一样快","水里不能传声"],a:1,e:"声音在水中的速度约为空气中的 4.3 倍。"},
+ {c:"科学",q:"月球正在以什么速度远离地球？",o:["每年约 3.8 厘米","每年约 1 米","每年约 10 公里","没有远离"],a:0,e:"月球每年远离地球约 3.8 厘米，和指甲生长的速度差不多。"},
+ {c:"科学",q:"水熊虫（缓步动物）厉害到什么程度？",o:["能活 1000 年","能在太空真空中存活","能发电","能预知地震"],a:1,e:"水熊虫能进入隐生状态，实验中曾在太空真空和辐射下存活。"},
+ {c:"科学",q:"香蕉为什么带有一点点放射性？",o:["含钾-40","含铀","被晒多了","含镭"],a:0,e:"香蕉富含钾，其中微量的钾-40 是天然放射性同位素，剂量极低。"},
+ {c:"历史",q:"任天堂公司最早是做什么起家的？",o:["玩具汽车","花札纸牌","收音机","糖果"],a:1,e:"任天堂 1889 年创立，最初生产日本传统纸牌花札。"},
+ {c:"历史",q:"牛津大学开始授课和阿兹特克帝国建立，谁更早？",o:["阿兹特克更早","牛津更早","同一年","差一千年"],a:1,e:"牛津 1096 年已有教学记录，阿兹特克首都特诺奇蒂特兰建于 1325 年。"},
+ {c:"历史",q:"埃及艳后克利奥帕特拉生活的年代，离哪件事更近？",o:["胡夫金字塔建成","iPhone 发布","一样远","说不清"],a:1,e:"金字塔建成于约公元前 2560 年，艳后生活在公元前 1 世纪，离 iPhone 更近。"},
+ {c:"历史",q:"胡夫金字塔建成时，哪种动物还活在地球上？",o:["恐龙","猛犸象","剑齿虎","渡渡鸟"],a:1,e:"一小群猛犸象在弗兰格尔岛活到约公元前 1700 年，比金字塔建成还晚。"},
+ {c:"建筑",q:"埃菲尔铁塔在夏天会发生什么变化？",o:["变矮","变高","倾斜","变色"],a:1,e:"钢铁热胀冷缩，夏天铁塔能比冬天高出约 15 厘米。"}
+];
+const TOTAL_LAYERS=15, MAX_LIVES=3;
+const DIRS=["往左下挖","往右下挖","垂直往下","斜着挖"];
+const LAYER_COLORS=[
+ ["#8a5a33","#6f4525"],["#7d4f2b","#623c1f"],["#71452a","#57331d"],["#663d28","#4c2c1b"],
+ ["#5b3626","#422619"],["#513025","#382117"],["#472a24","#301c16"],["#3f2624","#2a1814"],
+ ["#382226","#251418"],["#331f28","#20121a"],["#2e1c2c","#1b101e"],["#2a1a30","#170e20"],
+ ["#2c1830","#1a0c1c"],["#33162c","#200a18"],["#3d1226","#270814"]
+];
+const $=id=>document.getElementById(id);
+let deck=[],layer=0,displayLayer=1,lives=MAX_LIVES,right=0,cards=[],locked=false,best=+(localStorage.getItem("digBest")||0);
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildStrata(){
+  const s=$("strata");s.innerHTML="";
+  const bands=["#3c5a3a","#6b4a26","#7d4f2b","#71452a","#663d28","#5b3626","#513025","#472a24","#3f2624","#382226","#331f28","#2e1c2c","#2a1a30","#33162c","#3d1226","#1c0a12"];
+  bands.forEach((c,i)=>{
+    const d=document.createElement("div");d.className="band";
+    d.style.top=(i*100/bands.length)+"%";d.style.height=(100/bands.length+0.5)+"%";
+    d.style.background="linear-gradient(180deg,"+c+","+c+")";
+    d.style.borderTop=i?"2px dashed rgba(0,0,0,.28)":"none";
+    s.appendChild(d);
+  });
+  for(let i=0;i<130;i++){
+    const p=document.createElement("div");p.className="speck";
+    const sz=2+Math.random()*5;
+    p.style.width=p.style.height=sz+"px";
+    p.style.left=Math.random()*100+"%";p.style.top=Math.random()*100+"%";
+    p.style.background=Math.random()<.5?"rgba(0,0,0,.5)":"rgba(255,225,170,.55)";
+    s.appendChild(p);
+  }
+}
+function updateHUD(){
+  $("layerNum").textContent=displayLayer;
+  $("cardNum").textContent=cards.length;
+  $("lives").innerHTML=[0,1,2].map(i=>'<span class="'+(i<lives?"":"lost")+'">⛏️</span>').join("");
+  const pct=layer/TOTAL_LAYERS*100;
+  $("depthfill").style.width=pct+"%";
+  $("depthText").textContent="深度 "+(layer*120)+" 米";
+  $("strata").style.filter="brightness("+(1-layer*0.028)+") saturate("+(1+layer*0.02)+")";
+}
+function burst(x,y,colors){
+  const app=$("app"),r=app.getBoundingClientRect();
+  for(let i=0;i<16;i++){
+    const p=document.createElement("div");p.className="particle";
+    p.style.background=colors[i%colors.length];
+    p.style.left=(x-r.left)+"px";p.style.top=(y-r.top)+"px";
+    app.appendChild(p);
+    const ang=Math.random()*Math.PI*2,dist=34+Math.random()*66;
+    p.animate([
+      {transform:"translate(-50%,-50%) rotate(0deg)",opacity:1},
+      {transform:"translate(calc(-50% + "+(Math.cos(ang)*dist)+"px),calc(-50% + "+(Math.sin(ang)*dist+44)+"px)) rotate("+(Math.random()*360)+"deg)",opacity:0}
+    ],{duration:520+Math.random()*260,easing:"cubic-bezier(.2,.8,.4,1)"}).onfinish=()=>p.remove();
+  }
+}
+function renderQuestion(){
+  locked=false;displayLayer=layer+1;
+  const item=deck[layer];
+  $("qcat").textContent="⛏ "+item.c+" · 第 "+(layer+1)+" 层";
+  $("qprog").textContent=(layer+1)+" / "+TOTAL_LAYERS;
+  $("qtext").textContent=item.q;
+  $("feedback").className="";$("feedback").innerHTML="";
+  $("nextBtn").className="";
+  const order=shuffle(item.o.map((t,i)=>({t,i})));
+  const cols=LAYER_COLORS[Math.min(layer,LAYER_COLORS.length-1)];
+  const box=$("options");box.innerHTML="";
+  order.forEach((opt,idx)=>{
+    const b=document.createElement("button");
+    b.className="dig";
+    b.style.setProperty("--c1",cols[0]);b.style.setProperty("--c2",cols[1]);
+    b.innerHTML='<span class="dir">'+DIRS[idx]+" · "+(idx+1)+'</span>'+opt.t+'<span class="pick">⛏️</span>';
+    b.addEventListener("pointerdown",ev=>{b.classList.add("pressed");choose(b,opt.i,ev)});
+    box.appendChild(b);
+  });
+  updateHUD();
+}
+function choose(btn,picked,ev){
+  if(locked)return;locked=true;
+  const item=deck[layer],ok=picked===item.a;
+  const x=ev&&ev.clientX?ev.clientX:innerWidth/2,y=ev&&ev.clientY?ev.clientY:innerHeight/2;
+  const miner=$("miner");
+  miner.classList.add("dig");setTimeout(()=>miner.classList.remove("dig"),360);
+  document.querySelectorAll(".dig").forEach(b=>{if(b!==btn)b.classList.add("dim")});
+  const fb=$("feedback");
+  if(ok){
+    right++;cards.push(item);
+    btn.classList.add("right");
+    burst(x,y,["#ffd98a","#f4b942","#fff3c4","#9fe870"]);
+    fb.innerHTML='<span class="verdict ok">挖到了！</span><span class="cardtag">🃏 解释卡 +1</span><br>'+item.e;
+  }else{
+    lives--;
+    btn.classList.add("wrong");
+    miner.classList.add("hurt");setTimeout(()=>miner.classList.remove("hurt"),480);
+    burst(x,y,["#8a5a33","#5b3626","#3a2414","#c9a06a"]);
+    if(navigator.vibrate)navigator.vibrate(70);
+    document.querySelectorAll(".dig").forEach(b=>{
+      if(b.textContent.includes(item.o[item.a])){b.classList.remove("dim");b.classList.add("right")}
+    });
+    fb.innerHTML='<span class="verdict no">塌方了！</span> 正确答案是「'+item.o[item.a]+'」。<br>'+item.e;
+  }
+  fb.className="show";
+  layer++;
+  updateHUD();
+  const last=lives<=0||layer>=TOTAL_LAYERS;
+  const nb=$("nextBtn");
+  nb.textContent=last?"查看结算 →":(ok?"继续往下挖 ↓":"爬出来，继续挖 ↓");
+  nb.className="show";
+}
+function titleFor(){
+  if(right>=14)return["地心学者","几乎挖穿地心，答案在你手里发烫。"];
+  if(right>=11)return["深层探矿者","越怪的题你越稳，矿灯都追不上你。"];
+  if(right>=8)return["熟练矿工","镐法老练，解释卡装了满满一兜。"];
+  if(right>=5)return["浅层矿工","已经挖出点名堂了，下一层更精彩。"];
+  if(right>=2)return["地表游客","刚热完身，土里还埋着很多答案。"];
+  return["迷路的游客","镐都挖断了，但至少知道了几个冷知识。"];
+}
+function endGame(){
+  const[t,sub]=titleFor();
+  $("endTitle").textContent=t;
+  $("endSub").textContent=sub+(best>right?"（历史最佳挖对 "+best+" 题）":"");
+  if(right>best){best=right;localStorage.setItem("digBest",best)}
+  $("stLayer").textContent=layer;
+  $("stRight").textContent=right;
+  $("stCard").textContent=cards.length;
+  $("cardsList").innerHTML=cards.length
+    ?cards.map(c=>'<div class="ecard"><b>'+c.c+" · "+c.o[c.a]+'</b><br>'+c.e+"</div>").join("")
+    :'<div class="empty">这一局还没挖到解释卡，再试一次吧。</div>';
+  $("endScreen").classList.remove("hidden");
+  $("endScreen").scrollTop=0;
+}
+function startGame(){
+  deck=shuffle(BANK.slice()).slice(0,TOTAL_LAYERS);
+  layer=0;lives=MAX_LIVES;right=0;cards=[];
+  $("startScreen").classList.add("hidden");
+  $("endScreen").classList.add("hidden");
+  renderQuestion();
+}
+$("startBtn").addEventListener("click",startGame);
+$("againBtn").addEventListener("click",startGame);
+$("nextBtn").addEventListener("click",()=>{
+  if(lives<=0||layer>=TOTAL_LAYERS)endGame();else renderQuestion();
+});
+$("copyBtn").addEventListener("click",async()=>{
+  const[t]=titleFor();
+  const text="⛏️《答案在下一层》我挖到第 "+layer+" 层，挖对 "+right+" 题，收集 "+cards.length+" 张解释卡，称号「"+t+"」。你能挖多深？";
+  try{await navigator.clipboard.writeText(text)}catch(e){
+    const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();
+    document.execCommand("copy");ta.remove();
+  }
+  const toast=$("toast");toast.classList.add("show");
+  setTimeout(()=>toast.classList.remove("show"),1800);
+});
+document.addEventListener("keydown",e=>{
+  if(!$("startScreen").classList.contains("hidden")){if(e.key==="Enter"||e.key===" ")startGame();return}
+  if(!$("endScreen").classList.contains("hidden"))return;
+  if($("nextBtn").classList.contains("show")){if(e.key==="Enter"||e.key===" ")$("nextBtn").click();return}
+  const n=parseInt(e.key,10);
+  if(n>=1&&n<=4){const b=document.querySelectorAll(".dig")[n-1];if(b)b.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true}))}
+});
+buildStrata();updateHUD();
+/* 截图/演示模式：?demo=play 直接开局，?demo=end 显示结算示例 */
+const demo=new URLSearchParams(location.search).get("demo");
+if(demo==="play"){startGame()}
+if(demo==="end"){
+  startGame();
+  for(let i=0;i<9;i++){cards.push(deck[i])}
+  layer=12;right=9;lives=1;updateHUD();endGame();
+}
+</script>
+</body>
+</html>
